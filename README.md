@@ -9,3 +9,6 @@ Gerador gratuito de modelos 3D (texto ou imagem → malha texturizada) para jogo
 - `backend/gerar.py`: mesma pipeline em Python, para gerar em lote
 
 Cota grátis de GPU é por visitante; com token Hugging Face (Avançado) a cota sobe.
+
+## Converter arquivo
+Solte qualquer arquivo na página: imagem vira 3D pela IA; GLB/GLTF/OBJ/STL/PLY/FBX entra direto. **Pacote .zip** gera 3MF pintado (AMS), STL, OBJ, GLB e LEIA-ME com filamentos e config de impressão.

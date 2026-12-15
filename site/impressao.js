@@ -69,7 +69,9 @@ export function reduzirCores(amostras, n) {
   const ordem = cent.map((_, i) => i).sort((a, b) => contagem[b] - contagem[a]), nova = new Uint8Array(n);
   ordem.forEach((velho, novo) => nova[velho] = novo);
   rotulos.forEach((r) => { for (let t = 0; t < r.length; t++) r[t] = nova[r[t]]; });
-  return { paleta: ordem.map((i) => cent[i]), contagem: ordem.map((i) => contagem[i]), rotulos };
+  // cores sem nenhum triângulo (modelo com menos cores que o pedido) ficam no fim da ordem: corta
+  const usadas = Math.max(1, ordem.filter((i) => contagem[i] > 0).length);
+  return { paleta: ordem.slice(0, usadas).map((i) => cent[i]), contagem: ordem.slice(0, usadas).map((i) => contagem[i]), rotulos };
 }
 
 /** Material de pré-visualização: cada triângulo pintado com a cor da paleta. */

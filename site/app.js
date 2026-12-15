@@ -37,15 +37,54 @@ $("#hf").value = localStorage.getItem("hf_token") || "";
 $("#hf").onchange = (e) => localStorage.setItem("hf_token", e.target.value.trim());
 
 const soltar = $("#soltar");
+const EXT_3D = ["glb", "gltf", "obj", "stl", "ply", "fbx"];
 function usarArquivo(f) {
-  if (!f || !f.type.startsWith("image/")) return;
+  if (!f) return;
+  const ext = f.name.split(".").pop().toLowerCase();
+  if (EXT_3D.includes(ext)) return importar3D(f, ext);
+  if (!f.type.startsWith("image/")) return status(`Formato não suportado: .${ext}. Use imagem ou ${EXT_3D.join(", ")}.`, "erro");
+  document.querySelector('[data-aba="criar"]').click();
+  document.querySelector('[data-modo="imagem"]').click();
   st.arquivo = f;
   $("#previa").src = URL.createObjectURL(f); $("#previa").hidden = false; $("#soltar-txt").hidden = true;
+  status("Imagem pronta. Clique em Forjar modelo.", "ok");
 }
 $("#arquivo").onchange = (e) => usarArquivo(e.target.files[0]);
-soltar.ondragover = (e) => { e.preventDefault(); soltar.classList.add("sobre"); };
-soltar.ondragleave = () => soltar.classList.remove("sobre");
-soltar.ondrop = (e) => { e.preventDefault(); soltar.classList.remove("sobre"); usarArquivo(e.dataTransfer.files[0]); };
+$("#arquivo3d").onchange = (e) => usarArquivo(e.target.files[0]);
+// soltar arquivo em qualquer lugar da página
+addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("arrastando"); });
+addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("arrastando"); });
+addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("arrastando"); usarArquivo(e.dataTransfer.files[0]); });
+
+// Modelo 3D pronto (de outro programa): vira GLB e passa pelo mesmo preparo de impressão.
+async function importar3D(f, ext) {
+  document.querySelector('[data-aba="criar"]').click();
+  status(`Importando ${f.name}…`, "", true);
+  try {
+    const buf = await f.arrayBuffer(), txt = () => new TextDecoder().decode(buf);
+    const argilaImp = () => new THREE.MeshStandardMaterial({ color: 0xc9c2b6, roughness: 0.7 });
+    let obj;
+    if (ext === "glb" || ext === "gltf") obj = (await new GLTFLoader().parseAsync(buf, "")).scene;
+    else if (ext === "obj") obj = new (await import("three/addons/loaders/OBJLoader.js")).OBJLoader().parse(txt());
+    else if (ext === "fbx") obj = new (await import("three/addons/loaders/FBXLoader.js")).FBXLoader().parse(buf, "");
+    else {
+      const L = ext === "stl" ? (await import("three/addons/loaders/STLLoader.js")).STLLoader : (await import("three/addons/loaders/PLYLoader.js")).PLYLoader;
+      const g = new L().parse(buf);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      const m = g.attributes.color ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }) : argilaImp();
+      obj = new THREE.Mesh(g, m);
+      if (ext === "stl") obj.rotation.x = -Math.PI / 2; // STL vem com Z para cima
+    }
+    let malhas = 0; obj.traverse((m) => { if (m.isMesh) malhas++; });
+    if (!malhas) throw new Error("arquivo sem malha 3D");
+    st.prompt = f.name.replace(/\.[^.]+$/, ""); st.imgBlob = null; $("#conceito").hidden = true;
+    const tmp = new THREE.Group(); tmp.add(obj); tmp.updateMatrixWorld(true);
+    const { GLTFExporter } = await import("three/addons/exporters/GLTFExporter.js");
+    st.glbBlob = ext === "glb" ? f : new Blob([await new GLTFExporter().parseAsync(tmp, { binary: true })], { type: "model/gltf-binary" });
+    await mostrarObjeto(tmp);
+    status(`${f.name} importado. Ajuste cores e altura e baixe o pacote.`, "ok");
+  } catch (e) { status(`Não consegui abrir ${f.name}: ${e.message}`, "erro"); }
+}
 
 function status(txt, classe = "", carregando = false) {
   $("#status").innerHTML = `<span class="${classe}">${txt}</span>` + (carregando ? '<div class="barra"><i></i></div>' : "");
@@ -132,10 +171,11 @@ render.setAnimationLoop(() => {
 });
 
 async function mostrarModelo(blob) {
-  const gltf = await new GLTFLoader().parseAsync(await blob.arrayBuffer(), "");
+  return mostrarObjeto((await new GLTFLoader().parseAsync(await blob.arrayBuffer(), "")).scene);
+}
+async function mostrarObjeto(obj) {
   if (st.objeto) cena.remove(st.objeto);
   st.cores = null; $("#paleta").innerHTML = ""; $("#ficha").hidden = true;
-  const obj = gltf.scene;
   // normaliza: altura 1, centrado, apoiado no chão
   const caixa = new THREE.Box3().setFromObject(obj), tam = caixa.getSize(new THREE.Vector3());
   const k = 1 / Math.max(tam.y, 1e-6);
@@ -189,7 +229,7 @@ function grupoThree(geoms) {
 async function exportar(botao, fn) {
   botao.disabled = true; status("Preparando arquivo de impressão…", "", true);
   await new Promise((r) => setTimeout(r, 30)); // deixa a tela atualizar antes do trabalho pesado
-  try { fn(); status("Arquivo pronto! Abra no Bambu Studio / OrcaSlicer.", "ok"); } catch (e) { status(`Erro: ${e.message}`, "erro"); }
+  try { await fn(); status("Arquivo pronto! Abra no Bambu Studio / OrcaSlicer.", "ok"); } catch (e) { status(`Erro: ${e.message}`, "erro"); }
   botao.disabled = false;
 }
 $("#baixar-stl").onclick = (e) => exportar(e.target, () => {
@@ -202,6 +242,48 @@ $("#baixar-3mf").onclick = (e) => exportar(e.target, () => {
   if (!st.cores) calcularCores();
   const g = geomsImpressao(); fichaImpressao(g);
   baixar(new Blob([gerar3MF(g, st.cores.rotulos, st.cores.paleta, nomeBase())], { type: "model/3mf" }), `${nomeBase()}_${st.cores.paleta.length}cores.3mf`);
+});
+
+// Pacote completo: tudo que precisa para jogo e impressão num ZIP só.
+$("#baixar-zip").onclick = (e) => exportar(e.target, async () => {
+  const { zipSync, strToU8 } = await import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js");
+  if (!st.cores) calcularCores();
+  const g = geomsImpressao(), nome = nomeBase(), alt = +$("#altura").value || 50;
+  fichaImpressao(g);
+  const grupo = grupoThree(g);
+  const hex = (p) => "#" + p.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+  const a = analisar(g);
+  const arquivos = {
+    [`${nome}_${st.cores.paleta.length}cores.3mf`]: gerar3MF(g, st.cores.rotulos, st.cores.paleta, nome),
+    [`${nome}.stl`]: new Uint8Array(new STLExporter().parse(grupo, { binary: true }).buffer),
+    [`${nome}.obj`]: strToU8(new OBJExporter().parse(grupo)),
+    [`${nome}_jogo.glb`]: new Uint8Array(await st.glbBlob.arrayBuffer()),
+    "LEIA-ME.txt": strToU8(
+`FORJA3D - ${nome}
+Altura: ${alt} mm | Volume sólido: ${(a.volume / 1000).toFixed(1)} cm³ | Malha ${a.fechada ? "fechada" : "com bordas abertas (o fatiador conserta)"}
+
+ARQUIVOS
+- ${nome}_${st.cores.paleta.length}cores.3mf -> Bambu Studio / OrcaSlicer: já pintado, cada cor = um filamento
+- ${nome}.stl -> impressão em uma cor (qualquer fatiador)
+- ${nome}.obj -> edição (Blender etc.)
+- ${nome}_jogo.glb -> jogos (Godot, Unity, Three.js), com textura
+
+FILAMENTOS (ordem do AMS)
+${st.cores.paleta.map((p, k) => `  ${k + 1}: ${hex(p)}`).join("\n")}
+
+CONFIGURAÇÃO SEM MARCAS DE CAMADA (Bambu/Orca)
+- Altura de camada 0,08 mm (miniatura) ou 0,12 mm
+- Altura de camada variável: Adaptativo
+- Bico 0,2 mm para peças abaixo de 40 mm
+- Passar ferro (ironing) no topo; costura "Atrás"
+- Parede externa 50-80 mm/s
+- Suporte: Árvore (auto), ângulo 40°, só na placa se possível
+- Economia: preenchimento 10-15% giroide, 2-3 paredes
+- Multicor: "Limpar no preenchimento" e torre de limpeza menor
+`),
+  };
+  if (st.imgBlob) arquivos[`${nome}_conceito.${(st.imgBlob.type.split("/")[1] || "png")}`] = new Uint8Array(await st.imgBlob.arrayBuffer());
+  baixar(new Blob([zipSync(arquivos, { level: 6 })], { type: "application/zip" }), `${nome}_forja3d.zip`);
 });
 
 /* ---------- cores para AMS / pintura ---------- */

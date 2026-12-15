@@ -21,6 +21,7 @@
   <nav>
     <button class="aba ativa" data-aba="criar">Criar</button>
     <button class="aba" data-aba="galeria">Galeria</button>
+    <label class="aba importar">Abrir 3D<input type="file" id="arquivo3d" accept=".glb,.gltf,.obj,.stl,.ply,.fbx" hidden></label>
   </nav>
   <div id="conta" class="conta"></div>
 </header>
@@ -47,7 +48,7 @@
     <div id="campo-imagem" hidden>
       <label class="soltar" id="soltar">
         <input type="file" id="arquivo" accept="image/*" hidden>
-        <span id="soltar-txt">Solte uma imagem ou clique<br><small>fundo limpo, objeto inteiro</small></span>
+        <span id="soltar-txt">Solte uma imagem ou clique<br><small>(ou solte um STL/OBJ/GLB/FBX/PLY em qualquer lugar)</small><br><small>fundo limpo, objeto inteiro</small></span>
         <img id="previa" alt="" hidden>
       </label>
     </div>
@@ -88,7 +89,8 @@
       <div class="grupo info" id="info"></div>
       <div class="grupo">
         <label class="altura">Altura <input type="number" id="altura" value="50" min="5" max="500"> mm</label>
-        <button id="baixar-3mf" class="destaque" title="Bambu Studio / OrcaSlicer, já pintado por cor">3MF cores</button>
+        <button id="baixar-zip" class="destaque" title="3MF + STL + OBJ + GLB + guia">Pacote .zip</button>
+        <button id="baixar-3mf" title="Bambu Studio / OrcaSlicer, já pintado por cor">3MF cores</button>
         <button id="baixar-stl">STL</button>
         <button id="baixar-obj">OBJ</button>
         <button id="baixar-glb">GLB</button>
@@ -126,6 +128,7 @@
   <div id="grade" class="grade"></div>
 </section>
 </main>
+<div class="soltar-tudo">Solte aqui: imagem vira 3D, modelo 3D vira pacote de impressão</div>
 
 <dialog id="login">
   <form method="dialog" id="form-login">

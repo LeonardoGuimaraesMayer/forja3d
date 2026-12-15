@@ -70,3 +70,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)} .acoes{display:flex;justify-content:
 .paleta{display:flex;flex-wrap:wrap;gap:.35rem} .paleta span{display:flex;align-items:center;gap:.25rem;font-family:"JetBrains Mono",monospace}
 .paleta i{width:18px;height:18px;border-radius:4px;border:1px solid var(--linha);display:inline-block}
 #ficha p{color:var(--fraco);line-height:1.45;margin:.6rem 0 0}
+.importar{cursor:pointer;display:inline-flex;align-items:center;margin:0;font-size:1rem;color:var(--texto);border:1px solid transparent;border-radius:8px;padding:.5em .9em}
+.importar:hover{border-color:var(--brasa)}
+.soltar-tudo{display:none;position:fixed;inset:0;z-index:50;place-content:center;font-size:1.4rem;color:var(--brasa2);background:rgba(13,14,16,.85);border:3px dashed var(--brasa);pointer-events:none}
+.arrastando .soltar-tudo{display:grid}
