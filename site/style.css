@@ -74,3 +74,4 @@ dialog::backdrop{background:rgba(0,0,0,.6)} .acoes{display:flex;justify-content:
 .importar:hover{border-color:var(--brasa)}
 .soltar-tudo{display:none;position:fixed;inset:0;z-index:50;place-content:center;font-size:1.4rem;color:var(--brasa2);background:rgba(13,14,16,.85);border:3px dashed var(--brasa);pointer-events:none}
 .arrastando .soltar-tudo{display:grid}
+select{font:inherit;color:inherit;background:#0f1013;border:1px solid var(--linha);border-radius:8px;padding:.5em;width:100%}

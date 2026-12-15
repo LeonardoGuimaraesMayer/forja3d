@@ -5,13 +5,11 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { STLExporter } from "three/addons/exporters/STLExporter.js";
 import { OBJExporter } from "three/addons/exporters/OBJExporter.js";
 import { amostrarCores, reduzirCores, malhaPrevia, geometriasImpressao, suavizar, gerar3MF, analisar } from "./impressao.js";
-import { Client, handle_file } from "https://cdn.jsdelivr.net/npm/@gradio/client@2/dist/index.min.js";
+import { MOTORES_IMAGEM, MOTORES_3D, motorProprio, emCadeia } from "./motores.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
 // chave pública (anon); a segurança está nas políticas RLS do banco
 const sb = createClient("https://fsfzkkxxxpqkmbabdjgu.supabase.co", "sb_publishable_PLWK5yVFYGlyfPLQG7pibg_2aGv8lH8");
-const SPACE_IMG = "black-forest-labs/FLUX.1-schnell";
-const SPACE_3D = "tencent/Hunyuan3D-2.1";
 const DETALHES = [[256, "Rápido (256)"], [384, "Alto (384)"], [512, "Ultra (512)"]];
 
 const $ = (s) => document.querySelector(s);
@@ -35,6 +33,9 @@ $("#detalhe").oninput = (e) => $("#detalhe-v").textContent = DETALHES[e.target.v
 $("#passos").oninput = (e) => $("#passos-v").textContent = e.target.value;
 $("#hf").value = localStorage.getItem("hf_token") || "";
 $("#hf").onchange = (e) => localStorage.setItem("hf_token", e.target.value.trim());
+$("#servidor").value = localStorage.getItem("servidor_proprio") || "";
+$("#servidor").onchange = (e) => { const v = e.target.value.trim(); v ? localStorage.setItem("servidor_proprio", v) : localStorage.removeItem("servidor_proprio"); };
+$("#motor").innerHTML = `<option value="auto">Automático (tenta todos)</option>` + MOTORES_3D.map((m) => `<option value="${m.id}">${m.nome}</option>`).join("");
 
 const soltar = $("#soltar");
 const EXT_3D = ["glb", "gltf", "obj", "stl", "ply", "fbx"];
@@ -90,21 +91,16 @@ function status(txt, classe = "", carregando = false) {
   $("#status").innerHTML = `<span class="${classe}">${txt}</span>` + (carregando ? '<div class="barra"><i></i></div>' : "");
 }
 
-/* ---------- geração (Spaces gratuitos do Hugging Face) ---------- */
-async function rodar(space, rota, dados, rotulo) {
-  const token = localStorage.getItem("hf_token") || undefined;
-  const app = await Client.connect(space, token ? { hf_token: token } : {});
-  status(`${rotulo}…`, "", true);
-  try {
-    return (await app.predict(rota, dados)).data;
-  } catch (e) {
-    throw new Error(e?.message || e?.title || String(e)); // gradio rejeita com objeto de status, não Error
-  }
+/* ---------- geração: cadeia de motores gratuitos (motores.js) ---------- */
+function motores3D() {
+  const escolha = $("#motor").value, proprio = localStorage.getItem("servidor_proprio");
+  let lista = escolha === "auto" ? MOTORES_3D : MOTORES_3D.filter((m) => m.id === escolha);
+  if (proprio) lista = [motorProprio(proprio), ...lista]; // GPU própria primeiro: sem fila e sem cota
+  return lista;
 }
 
 $("#gerar").onclick = async () => {
-  const botao = $("#gerar");
-  let imagem;
+  const botao = $("#gerar"), token = localStorage.getItem("hf_token") || undefined;
   if (st.modo === "texto") {
     st.prompt = $("#prompt").value.trim();
     if (!st.prompt) return status("Escreva o que quer gerar.", "erro");
@@ -113,30 +109,24 @@ $("#gerar").onclick = async () => {
   botao.disabled = true; document.body.classList.add("gerando");
   try {
     if (st.modo === "texto") {
-      const [img] = await rodar(SPACE_IMG, "/infer", {
-        prompt: `${st.prompt}, single object, entire object visible, centered, plain white background, studio lighting, highly detailed, 3d model render`,
-        seed: 0, randomize_seed: true, width: 1024, height: 1024, num_inference_steps: 4,
-      }, "1/2 · criando imagem conceito");
-      st.imgBlob = await (await fetch(img.url)).blob();
+      st.imgBlob = (await emCadeia(MOTORES_IMAGEM, [st.prompt, token],
+        (nome, n) => status(`1/2 · criando imagem conceito (${nome})${n ? " · tentando outro motor" : ""}…`, "", true))).blob;
     } else {
-      st.imgBlob = st.arquivo; st.prompt = st.arquivo.name;
+      st.imgBlob = st.arquivo; st.prompt = st.arquivo.name.replace(/\.[^.]+$/, "");
     }
-    imagem = handle_file(st.imgBlob);
     $("#conceito").src = URL.createObjectURL(st.imgBlob); $("#conceito").hidden = false;
 
-    const comTextura = $("#textura").checked;
-    const saida = await rodar(SPACE_3D, comTextura ? "/generation_all" : "/shape_generation", {
-      image: imagem, steps: +$("#passos").value, guidance_scale: 5.0, seed: 1234,
-      octree_resolution: DETALHES[$("#detalhe").value][0], check_box_rembg: true,
-      num_chunks: 8000, randomize_seed: true,
-    }, `2/2 · esculpindo em 3D${comTextura ? " + pintando textura" : ""}`);
-    const arq = comTextura ? (saida[1] || saida[0]) : saida[0];
-    st.glbBlob = await (await fetch(arq.url)).blob();
+    const o = { detalhe: DETALHES[$("#detalhe").value][0], textura: $("#textura").checked, passos: +$("#passos").value };
+    const r = await emCadeia(motores3D(), [st.imgBlob, o, token],
+      (nome, n) => status(`2/2 · esculpindo em 3D com ${nome}${n ? ` (motor ${n + 1})` : ""}… pode levar 1–3 min`, "", true));
+    st.glbBlob = r.blob;
     await mostrarModelo(st.glbBlob);
-    status("Pronto! Gire com o mouse, exporte ou salve.", "ok");
+    status(`Pronto com ${r.motor}! Gire com o mouse, ajuste cores e baixe o pacote.`, "ok");
   } catch (e) {
-    const cota = /quota|limit/i.test(e.message);
-    status(cota ? "Cota grátis de GPU esgotada. Espere um pouco ou coloque um token Hugging Face em Avançado." : `Erro: ${e.message}`, "erro");
+    console.warn(e.message);
+    status(e.cota
+      ? "Cota grátis de GPU esgotada em todos os motores. Coloque seu token Hugging Face (grátis) em Avançado, use um servidor próprio, ou tente mais tarde."
+      : `Nenhum motor conseguiu:\n${e.message.slice(0, 600)}`, "erro");
   } finally {
     botao.disabled = false; document.body.classList.remove("gerando");
   }
