@@ -4,7 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { STLExporter } from "three/addons/exporters/STLExporter.js";
 import { OBJExporter } from "three/addons/exporters/OBJExporter.js";
-import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { amostrarCores, reduzirCores, malhaPrevia, geometriasImpressao, suavizar, gerar3MF, analisar } from "./impressao.js";
 import { Client, handle_file } from "https://cdn.jsdelivr.net/npm/@gradio/client@2/dist/index.min.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
@@ -118,6 +118,7 @@ const chao = new THREE.GridHelper(4, 40, 0x33373f, 0x1e2127); cena.add(chao);
 
 const argila = new THREE.MeshStandardMaterial({ color: 0xc9c2b6, roughness: 0.75 });
 const arame = new THREE.MeshBasicMaterial({ color: 0xff9a52, wireframe: true });
+const coresMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 
 function redimensionar() {
   const { clientWidth: w, clientHeight: h } = canvas.parentElement;
@@ -133,6 +134,7 @@ render.setAnimationLoop(() => {
 async function mostrarModelo(blob) {
   const gltf = await new GLTFLoader().parseAsync(await blob.arrayBuffer(), "");
   if (st.objeto) cena.remove(st.objeto);
+  st.cores = null; $("#paleta").innerHTML = ""; $("#ficha").hidden = true;
   const obj = gltf.scene;
   // normaliza: altura 1, centrado, apoiado no chão
   const caixa = new THREE.Box3().setFromObject(obj), tam = caixa.getSize(new THREE.Vector3());
@@ -146,13 +148,19 @@ async function mostrarModelo(blob) {
   cena.add(grupo); st.objeto = grupo;
   ctl.target.set(0, 0.5, 0); cam.position.set(1.8, 1.2, 1.8);
   $("#info").textContent = `${Math.round(tris).toLocaleString("pt-BR")} triângulos · proporção ${(tam.x / tam.y).toFixed(2)} × 1 × ${(tam.z / tam.y).toFixed(2)}`;
-  $("#vazio").hidden = true; $("#ferramentas").hidden = false;
+  $("#vazio").hidden = true; $("#ferramentas").hidden = false; $("#impressao").hidden = false;
   aplicarVisual("textura"); redimensionar();
 }
 
 function aplicarVisual(modo) {
   document.querySelectorAll("[data-vis]").forEach((b) => b.classList.toggle("ativo", b.dataset.vis === modo));
-  st.objeto?.traverse((m) => { if (m.isMesh) m.material = modo === "argila" ? argila : modo === "arame" ? arame : m.userData.original; });
+  if (modo === "cores" && !st.cores) calcularCores();
+  st.objeto?.traverse((m) => {
+    if (!m.isMesh) return;
+    m.userData.geoOriginal ??= m.geometry;
+    m.geometry = modo === "cores" ? m.userData.previaCores : m.userData.geoOriginal;
+    m.material = modo === "argila" ? argila : modo === "arame" ? arame : modo === "cores" ? coresMat : m.userData.original;
+  });
 }
 document.querySelectorAll("[data-vis]").forEach((b) => b.onclick = () => aplicarVisual(b.dataset.vis));
 $("#girar").onclick = (e) => { st.girar = !st.girar; e.target.classList.toggle("ativo", st.girar); };
@@ -164,28 +172,63 @@ function baixar(blob, nome) {
 }
 const nomeBase = () => (st.prompt || "modelo").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "") || "modelo";
 
-// Cópia em milímetros para impressão: altura escolhida, Z para cima (padrão dos fatiadores), vértices soldados.
-function malhaImpressao() {
-  const alturaMm = Math.max(1, +$("#altura").value || 50);
-  const geoms = [];
-  st.objeto.updateMatrixWorld(true);
-  const giro = st.objeto.rotation.y; st.objeto.rotation.y = 0; st.objeto.updateMatrixWorld(true);
-  st.objeto.traverse((m) => {
-    if (!m.isMesh) return;
-    let g = m.geometry.clone().applyMatrix4(m.matrixWorld);
-    for (const k of Object.keys(g.attributes)) if (k !== "position") g.deleteAttribute(k);
-    g = mergeVertices(g, 1e-6);
-    g.scale(alturaMm, alturaMm, alturaMm);
-    g.rotateX(Math.PI / 2);
-    geoms.push(new THREE.Mesh(g));
-  });
-  st.objeto.rotation.y = giro;
-  const grupo = new THREE.Group(); geoms.forEach((m) => grupo.add(m));
+// Geometria pronta para imprimir: mm, Z para cima, base plana, suavizada se marcado.
+function geomsImpressao() {
+  const g = geometriasImpressao(st.objeto, Math.max(1, +$("#altura").value || 50));
+  return $("#suavizar").checked ? suavizar(g, 4) : g;
+}
+function grupoThree(geoms) {
+  const grupo = new THREE.Group();
+  for (const g of geoms) {
+    const b = new THREE.BufferGeometry();
+    b.setAttribute("position", new THREE.BufferAttribute(g.pos, 3)); b.setIndex(new THREE.BufferAttribute(g.idx, 1));
+    grupo.add(new THREE.Mesh(b));
+  }
   return grupo;
 }
-$("#baixar-stl").onclick = () => baixar(new Blob([new STLExporter().parse(malhaImpressao(), { binary: true })]), `${nomeBase()}.stl`);
-$("#baixar-obj").onclick = () => baixar(new Blob([new OBJExporter().parse(malhaImpressao())]), `${nomeBase()}.obj`);
+async function exportar(botao, fn) {
+  botao.disabled = true; status("Preparando arquivo de impressão…", "", true);
+  await new Promise((r) => setTimeout(r, 30)); // deixa a tela atualizar antes do trabalho pesado
+  try { fn(); status("Arquivo pronto! Abra no Bambu Studio / OrcaSlicer.", "ok"); } catch (e) { status(`Erro: ${e.message}`, "erro"); }
+  botao.disabled = false;
+}
+$("#baixar-stl").onclick = (e) => exportar(e.target, () => {
+  const g = geomsImpressao(); fichaImpressao(g);
+  baixar(new Blob([new STLExporter().parse(grupoThree(g), { binary: true })]), `${nomeBase()}.stl`);
+});
+$("#baixar-obj").onclick = (e) => exportar(e.target, () => baixar(new Blob([new OBJExporter().parse(grupoThree(geomsImpressao()))]), `${nomeBase()}.obj`));
 $("#baixar-glb").onclick = () => st.glbBlob && baixar(st.glbBlob, `${nomeBase()}.glb`);
+$("#baixar-3mf").onclick = (e) => exportar(e.target, () => {
+  if (!st.cores) calcularCores();
+  const g = geomsImpressao(); fichaImpressao(g);
+  baixar(new Blob([gerar3MF(g, st.cores.rotulos, st.cores.paleta, nomeBase())], { type: "model/3mf" }), `${nomeBase()}_${st.cores.paleta.length}cores.3mf`);
+});
+
+/* ---------- cores para AMS / pintura ---------- */
+function calcularCores() {
+  const n = +$("#ncores").value;
+  st.cores = reduzirCores(amostrarCores(st.objeto), n);
+  let i = 0;
+  st.objeto.traverse((m) => {
+    if (!m.isMesh) return;
+    m.userData.previaCores = new THREE.Mesh(malhaPrevia(m, st.cores.rotulos[i++], st.cores.paleta)).geometry;
+  });
+  const hex = (p) => "#" + p.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+  const total = st.cores.contagem.reduce((a, b) => a + b, 0);
+  $("#paleta").innerHTML = st.cores.paleta.map((p, k) =>
+    `<span title="Filamento ${k + 1}: ${hex(p)} (${Math.round(100 * st.cores.contagem[k] / total)}%)"><i style="background:${hex(p)}"></i>${k + 1}</span>`).join("");
+}
+$("#ncores").oninput = (e) => { $("#ncores-v").textContent = e.target.value; st.cores = null; };
+$("#ncores").onchange = () => { if (st.objeto) { calcularCores(); aplicarVisual("cores"); } };
+
+function fichaImpressao(geoms) {
+  const a = analisar(geoms), cm3 = a.volume / 1000;
+  const gramas = (f) => (cm3 * f * 1.24).toFixed(1); // PLA 1,24 g/cm³
+  $("#ficha").hidden = false;
+  $("#ficha-dados").innerHTML =
+    `Volume sólido: ${cm3.toFixed(1)} cm³ · PLA estimado: ~${gramas(0.35)} g (15% infill, 2 paredes) a ${gramas(1)} g (maciço)<br>` +
+    (a.fechada ? "Malha fechada ✓ (pronta para fatiar)" : `Malha com ${a.bordasAbertas} bordas abertas: Bambu/Orca corrige sozinho ao importar (aceite "consertar modelo").`);
+}
 
 /* ---------- conta e galeria (Supabase) ---------- */
 async function atualizarConta() {
@@ -247,3 +290,7 @@ async function carregarGaleria() {
     grade.append(c);
   }
 }
+
+// ?glb=URL abre um modelo direto (teste e links de compartilhamento)
+const glbParam = new URLSearchParams(location.search).get("glb");
+if (glbParam) fetch(glbParam).then((r) => r.blob()).then(async (b) => { st.glbBlob = b; st.imgBlob = null; st.prompt = "modelo"; await mostrarModelo(b); });

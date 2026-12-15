@@ -82,16 +82,42 @@
         <button data-vis="textura" class="vis ativo">Cor</button>
         <button data-vis="argila" class="vis">Argila</button>
         <button data-vis="arame" class="vis">Malha</button>
+        <button data-vis="cores" class="vis">Cores AMS</button>
         <button id="girar" class="vis ativo">Girar</button>
       </div>
       <div class="grupo info" id="info"></div>
       <div class="grupo">
         <label class="altura">Altura <input type="number" id="altura" value="50" min="5" max="500"> mm</label>
+        <button id="baixar-3mf" class="destaque" title="Bambu Studio / OrcaSlicer, já pintado por cor">3MF cores</button>
         <button id="baixar-stl">STL</button>
         <button id="baixar-obj">OBJ</button>
         <button id="baixar-glb">GLB</button>
-        <button id="salvar" class="destaque">Salvar na galeria</button>
+        <button id="salvar">Salvar na galeria</button>
       </div>
+    </div>
+    <div id="impressao" class="impressao" hidden>
+      <h4>Impressão 3D</h4>
+      <label for="ncores">Cores (filamentos) <output id="ncores-v">4</output></label>
+      <input type="range" id="ncores" min="1" max="8" value="4">
+      <div id="paleta" class="paleta"></div>
+      <label class="check"><input type="checkbox" id="suavizar" checked> Suavizar superfície (tira facetado)</label>
+      <div id="ficha" hidden>
+        <p id="ficha-dados"></p>
+      </div>
+      <details>
+        <summary>Config. sem marcas de camada (Bambu/Orca)</summary>
+        <ul>
+          <li><b>Altura de camada:</b> 0,08 mm (miniatura) ou 0,12 mm</li>
+          <li><b>Altura de camada variável:</b> ligar e "Adaptativo" (fino nas curvas, rápido no reto)</li>
+          <li><b>Bico 0,2 mm</b> para miniaturas abaixo de 40 mm</li>
+          <li><b>Passar ferro (ironing):</b> superfícies do topo</li>
+          <li><b>Costura:</b> "Atrás" ou "Alinhada"</li>
+          <li><b>Velocidade parede externa:</b> 50–80 mm/s</li>
+          <li><b>Suporte:</b> Árvore (auto), ângulo 40°, "só na placa" se possível: gasta pouco e sai fácil</li>
+          <li><b>Economia:</b> preenchimento 10–15% giroide, 2–3 paredes</li>
+          <li><b>Multicor:</b> torre de limpeza menor e "Limpar no preenchimento" = menos desperdício</li>
+        </ul>
+      </details>
     </div>
   </div>
 </section>

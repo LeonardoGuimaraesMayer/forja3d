@@ -63,3 +63,10 @@ dialog::backdrop{background:rgba(0,0,0,.6)} .acoes{display:flex;justify-content:
 }
 
 [hidden]{display:none!important}
+.impressao{position:absolute;top:1rem;left:1rem;width:270px;max-height:calc(100% - 6rem);overflow:auto;background:rgba(15,16,19,.88);backdrop-filter:blur(8px);border:1px solid var(--linha);border-radius:12px;padding:.8rem 1rem;font-size:.8rem}
+.impressao h4{margin:0 0 .2rem;color:var(--brasa2)} .impressao label{margin:.7em 0 .3em}
+.impressao ul{padding-left:1.1rem;margin:.5rem 0;line-height:1.45;color:var(--fraco)} .impressao li b{color:var(--texto)}
+.impressao summary{cursor:pointer;margin-top:.7rem;color:var(--brasa2)}
+.paleta{display:flex;flex-wrap:wrap;gap:.35rem} .paleta span{display:flex;align-items:center;gap:.25rem;font-family:"JetBrains Mono",monospace}
+.paleta i{width:18px;height:18px;border-radius:4px;border:1px solid var(--linha);display:inline-block}
+#ficha p{color:var(--fraco);line-height:1.45;margin:.6rem 0 0}
