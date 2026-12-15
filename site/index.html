@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forja3D — gere modelos 3D para jogos e impressão</title>
+<meta name="description" content="Gerador gratuito de modelos 3D a partir de texto ou imagem. Exporte GLB, OBJ e STL pronto para impressão 3D.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header class="topo">
+  <div class="marca"><span class="logo">◆</span> Forja<b>3D</b></div>
+  <nav>
+    <button class="aba ativa" data-aba="criar">Criar</button>
+    <button class="aba" data-aba="galeria">Galeria</button>
+  </nav>
+  <div id="conta" class="conta"></div>
+</header>
+
+<main>
+<section id="aba-criar" class="painel-criar">
+  <aside class="controles">
+    <div class="modo">
+      <button class="modo-btn ativo" data-modo="texto">Texto</button>
+      <button class="modo-btn" data-modo="imagem">Imagem</button>
+    </div>
+
+    <div id="campo-texto">
+      <label for="prompt">Descreva o objeto</label>
+      <textarea id="prompt" rows="4" maxlength="500" placeholder="(inglês dá resultado melhor) ex: miniatura de anão guerreiro com machado e barba trançada, base redonda"></textarea>
+      <div class="sugestoes">
+        <button data-p="dragon miniature coiled on a pile of treasure, detailed scales">Dragão</button>
+        <button data-p="medieval wooden treasure chest with iron fittings">Baú</button>
+        <button data-p="knight in full plate armor with sword and shield, standing">Cavaleiro</button>
+        <button data-p="decorative vase with geometric pattern">Vaso</button>
+      </div>
+    </div>
+
+    <div id="campo-imagem" hidden>
+      <label class="soltar" id="soltar">
+        <input type="file" id="arquivo" accept="image/*" hidden>
+        <span id="soltar-txt">Solte uma imagem ou clique<br><small>fundo limpo, objeto inteiro</small></span>
+        <img id="previa" alt="" hidden>
+      </label>
+    </div>
+
+    <label for="detalhe">Detalhe da malha <output id="detalhe-v">Ultra (512)</output></label>
+    <input type="range" id="detalhe" min="0" max="2" value="2" step="1">
+
+    <label class="check"><input type="checkbox" id="textura" checked> Gerar textura colorida</label>
+
+    <details class="avancado">
+      <summary>Avançado</summary>
+      <label for="passos">Passos <output id="passos-v">30</output></label>
+      <input type="range" id="passos" min="10" max="50" value="30">
+      <label for="hf">Token Hugging Face (opcional, mais cota grátis)</label>
+      <input type="password" id="hf" placeholder="hf_..." autocomplete="off">
+      <small>Fica só no seu navegador.</small>
+    </details>
+
+    <button id="gerar" class="gerar">Forjar modelo</button>
+    <div id="status" class="status" aria-live="polite"></div>
+  </aside>
+
+  <div class="palco">
+    <div id="vazio" class="vazio">
+      <div class="anel"></div>
+      <p>Seu modelo aparece aqui</p>
+    </div>
+    <img id="conceito" class="conceito" alt="imagem conceito" hidden>
+    <canvas id="cena"></canvas>
+    <div id="ferramentas" class="ferramentas" hidden>
+      <div class="grupo">
+        <button data-vis="textura" class="vis ativo">Cor</button>
+        <button data-vis="argila" class="vis">Argila</button>
+        <button data-vis="arame" class="vis">Malha</button>
+        <button id="girar" class="vis ativo">Girar</button>
+      </div>
+      <div class="grupo info" id="info"></div>
+      <div class="grupo">
+        <label class="altura">Altura <input type="number" id="altura" value="50" min="5" max="500"> mm</label>
+        <button id="baixar-stl">STL</button>
+        <button id="baixar-obj">OBJ</button>
+        <button id="baixar-glb">GLB</button>
+        <button id="salvar" class="destaque">Salvar na galeria</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="aba-galeria" hidden>
+  <div id="grade" class="grade"></div>
+</section>
+</main>
+
+<dialog id="login">
+  <form method="dialog" id="form-login">
+    <h3>Entrar</h3>
+    <p>Enviamos um link mágico para seu e-mail.</p>
+    <input type="email" id="email" required placeholder="voce@email.com">
+    <div class="acoes"><button value="cancel" formnovalidate>Cancelar</button><button id="enviar-link" value="ok" class="destaque">Enviar link</button></div>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
