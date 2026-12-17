@@ -1,0 +1,30 @@
+{
+  "name": "forja3d-desktop",
+  "productName": "Forja3D",
+  "version": "1.0.0",
+  "description": "Forja3D para Windows: site local + Quads (Blender)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.forja3d.desktop",
+    "productName": "Forja3D",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "package.json"],
+    "extraResources": [
+      { "from": "../site", "to": "site" },
+      { "from": "../blender/quads.py", "to": "blender/quads.py" }
+    ],
+    "win": { "target": [{ "target": "nsis" }] },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

@@ -1,2 +1,5 @@
 ﻿testes/
 __pycache__/
+desktop/node_modules/
+desktop/dist/
+*.blend1

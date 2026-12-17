@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Testes Forja3D - impressao.js</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<pre id="resultado">AGUARDANDO</pre>
+<script type="module">
+// Testes de lógica pura de site/impressao.js. rodar.ps1 lê o texto "RESULTADO: PASS" ou "RESULTADO: FAIL".
+import * as THREE from "three";
+import { unzipSync, strFromU8 } from "https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js";
+
+const linhas = [];
+const eq = (a, b, msg) => { if (a !== b) throw new Error(`${msg}: esperado ${JSON.stringify(b)}, veio ${JSON.stringify(a)}`); };
+const perto = (a, b, tol, msg) => { if (Math.abs(a - b) > tol) throw new Error(`${msg}: esperado ~${b}, veio ${a}`); };
+function teste(nome, fn) {
+  try { fn(); linhas.push("[ok] " + nome); }
+  catch (e) { linhas.push("[FALHOU] " + nome + ": " + e.message); }
+}
+function mostrar(texto) {
+  const falhas = linhas.filter((l) => l.startsWith("[FALHOU]")).length;
+  document.getElementById("resultado").textContent = texto + linhas.join("\n") + "\nRESULTADO: " + (falhas ? "FAIL (" + falhas + ")" : "PASS");
+}
+
+let imp;
+try {
+  imp = await import("../site/impressao.js");
+} catch (e) {
+  linhas.push("[FALHOU] carregar site/impressao.js (rede ou CDN?): " + e.message);
+}
+
+if (imp) {
+  const { codigoPintura, geometriasImpressao, analisar, suavizar, reduzirCores, gerar3MF } = imp;
+
+  teste("codigoPintura: filamentos 1..4 e 0", () => {
+    eq(codigoPintura(0), "", "filamento 0");
+    eq(codigoPintura(1), "4", "filamento 1");
+    eq(codigoPintura(2), "8", "filamento 2");
+    eq(codigoPintura(3), "0C", "filamento 3");
+    eq(codigoPintura(4), "1C", "filamento 4");
+  });
+
+  // cubo de 1 unidade escalado para 20 mm: volume 8000 mm3, malha fechada
+  const cubo = () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1))); return g; };
+
+  teste("geometriasImpressao: cubo 20 mm tem volume 8000 e base em z=0", () => {
+    const geoms = geometriasImpressao(cubo(), 20, 0.4);
+    const a = analisar(geoms);
+    perto(a.volume, 8000, 1, "volume");
+    eq(a.fechada, true, "malha fechada");
+    let minZ = Infinity, maxZ = -Infinity;
+    for (const g of geoms) for (let i = 2; i < g.pos.length; i += 3) { minZ = Math.min(minZ, g.pos[i]); maxZ = Math.max(maxZ, g.pos[i]); }
+    eq(minZ, 0, "menor z");
+    perto(maxZ, 20, 1e-3, "maior z");
+  });
+
+  teste("suavizar: mantem base plana e malha fechada", () => {
+    const geoms = suavizar(geometriasImpressao(cubo(), 20, 0.4), 4);
+    let minZ = Infinity;
+    for (const g of geoms) for (let i = 2; i < g.pos.length; i += 3) minZ = Math.min(minZ, g.pos[i]);
+    eq(minZ, 0, "menor z apos suavizar");
+    eq(analisar(geoms).fechada, true, "malha fechada apos suavizar");
+  });
+
+  teste("reduzirCores: 2 cores em 3+3 triangulos", () => {
+    const vermelho = [1, 0, 0], azul = [0, 0, 1];
+    const cores = new Float32Array([...vermelho, ...vermelho, ...vermelho, ...azul, ...azul, ...azul]);
+    const { paleta, contagem, rotulos } = reduzirCores([{ cores }], 2);
+    eq(paleta.length, 2, "tamanho da paleta");
+    eq(contagem.reduce((s, c) => s + c, 0), 6, "soma das contagens");
+    const r = rotulos[0];
+    eq(r[0] === r[1] && r[1] === r[2], true, "vermelhos com o mesmo rotulo");
+    eq(r[3] === r[4] && r[4] === r[5], true, "azuis com o mesmo rotulo");
+    eq(r[0] !== r[3], true, "cores diferentes em rotulos diferentes");
+  });
+
+  teste("gerar3MF: zip valido com paint_color e cor na metadata", () => {
+    const geoms = [{ pos: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), idx: Uint32Array.from([0, 1, 2]) }];
+    const zip = gerar3MF(geoms, [new Uint8Array([0])], [[1, 0, 0]], "teste");
+    eq(zip[0], 0x50, "assinatura PK byte 0");
+    eq(zip[1], 0x4b, "assinatura PK byte 1");
+    const arq = unzipSync(zip);
+    const modelo = strFromU8(arq["3D/3dmodel.model"]);
+    eq(modelo.includes('paint_color="4"'), true, "paint_color do filamento 1");
+    eq(strFromU8(arq["Metadata/cores_forja3d.txt"]).includes("#ff0000"), true, "cor na metadata");
+  });
+
+}
+mostrar("");
+</script>
+</body>
+</html>

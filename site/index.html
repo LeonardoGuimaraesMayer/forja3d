@@ -16,51 +16,54 @@
 </script>
 </head>
 <body>
+<a class="pular" href="#gerar">Ir direto para Forjar modelo</a>
 <header class="topo">
-  <div class="marca"><span class="logo">◆</span> Forja<b>3D</b></div>
-  <nav>
-    <button class="aba ativa" data-aba="criar">Criar</button>
-    <button class="aba" data-aba="galeria">Galeria</button>
-    <label class="aba importar">Abrir 3D<input type="file" id="arquivo3d" accept=".glb,.gltf,.obj,.stl,.ply,.fbx" hidden></label>
+  <div class="marca"><span class="logo" aria-hidden="true">◆</span> Forja<b>3D</b></div>
+  <nav aria-label="Principal">
+    <button class="aba ativa" data-aba="criar" aria-pressed="true">Criar</button>
+    <button class="aba" data-aba="galeria" aria-pressed="false">Galeria</button>
+    <button type="button" class="aba importar" id="abrir3d">Abrir 3D</button>
+    <input type="file" id="arquivo3d" accept=".glb,.gltf,.obj,.stl,.ply,.fbx" hidden aria-label="Abrir modelo 3D">
+    <a class="aba linkapp" href="https://github.com/LeonardoGuimaraesMayer/forja3d/releases/latest" target="_blank" rel="noopener">App desktop</a>
   </nav>
   <div id="conta" class="conta"></div>
 </header>
 
 <main>
 <section id="aba-criar" class="painel-criar">
-  <aside class="controles">
-    <div class="modo">
-      <button class="modo-btn ativo" data-modo="texto">Texto</button>
-      <button class="modo-btn" data-modo="imagem">Imagem</button>
+  <aside class="controles" aria-label="Opções de geração">
+    <div class="modo" role="group" aria-label="Tipo de entrada">
+      <button class="modo-btn ativo" data-modo="texto" aria-pressed="true">Texto</button>
+      <button class="modo-btn" data-modo="imagem" aria-pressed="false">Imagem</button>
     </div>
 
     <div id="campo-texto">
       <label for="prompt">Descreva o objeto</label>
-      <textarea id="prompt" rows="4" maxlength="500" placeholder="(inglês dá resultado melhor) ex: miniatura de anão guerreiro com machado e barba trançada, base redonda"></textarea>
+      <textarea id="prompt" rows="4" maxlength="500" placeholder="Em inglês dá melhor resultado. Ex.: miniatura de anão guerreiro com machado e barba trançada, base redonda"></textarea>
       <div class="sugestoes">
-        <button data-p="dragon miniature coiled on a pile of treasure, detailed scales">Dragão</button>
-        <button data-p="medieval wooden treasure chest with iron fittings">Baú</button>
-        <button data-p="knight in full plate armor with sword and shield, standing">Cavaleiro</button>
-        <button data-p="decorative vase with geometric pattern">Vaso</button>
+        <button type="button" data-p="dragon miniature coiled on a pile of treasure, detailed scales">Dragão</button>
+        <button type="button" data-p="medieval wooden treasure chest with iron fittings">Baú</button>
+        <button type="button" data-p="knight in full plate armor with sword and shield, standing">Cavaleiro</button>
+        <button type="button" data-p="decorative vase with geometric pattern">Vaso</button>
       </div>
     </div>
 
     <div id="campo-imagem" hidden>
-      <label class="soltar" id="soltar">
-        <input type="file" id="arquivo" accept="image/*" hidden>
-        <span id="soltar-txt">Solte uma imagem ou clique<br><small>(ou solte um STL/OBJ/GLB/FBX/PLY em qualquer lugar)</small><br><small>fundo limpo, objeto inteiro</small></span>
-        <img id="previa" alt="" hidden>
-      </label>
+      <input type="file" id="arquivo" accept="image/*" hidden>
+      <div class="soltar" id="soltar" role="button" tabindex="0" aria-describedby="soltar-txt">
+        <span id="soltar-txt">Solte uma imagem ou clique aqui<br><small>Fundo limpo e objeto inteiro dão o melhor resultado.<br>Também aceita STL, OBJ, GLB, FBX ou PLY solto em qualquer lugar.</small></span>
+        <img id="previa" alt="Prévia da imagem escolhida" hidden>
+      </div>
     </div>
 
-    <label for="detalhe">Detalhe da malha <output id="detalhe-v">Ultra (512)</output></label>
+    <label for="detalhe">Detalhe da malha <output id="detalhe-v" for="detalhe">Ultra (512)</output></label>
     <input type="range" id="detalhe" min="0" max="2" value="2" step="1">
 
     <label class="check"><input type="checkbox" id="textura" checked> Gerar textura colorida</label>
 
     <details class="avancado">
       <summary>Avançado</summary>
-      <label for="passos">Passos <output id="passos-v">30</output></label>
+      <label for="passos">Passos <output id="passos-v" for="passos">30</output></label>
       <input type="range" id="passos" min="10" max="50" value="30">
       <label for="motor">Motor 3D</label>
       <select id="motor"></select>
@@ -72,39 +75,47 @@
       <small>Fica só no seu navegador.</small>
     </details>
 
-    <button id="gerar" class="gerar">Forjar modelo</button>
+    <fieldset class="quads">
+      <legend>Retopologia em quads</legend>
+      <label for="faces">Faces alvo (50 mil a 200 mil)</label>
+      <input type="number" id="faces" min="50000" max="200000" step="10000" value="60000" inputmode="numeric">
+      <small>Quads (malha limpa para animar e editar) rodam no app desktop com Blender, não no navegador. O valor vai para o LEIA-ME do pacote .zip.</small>
+      <a class="linkapp-bloco" href="https://github.com/LeonardoGuimaraesMayer/forja3d/releases/latest" target="_blank" rel="noopener">Baixar app desktop (releases)</a>
+    </fieldset>
+
+    <button id="gerar" class="gerar" type="button">Forjar modelo</button>
     <div id="status" class="status" aria-live="polite"></div>
   </aside>
 
   <div class="palco">
     <div id="vazio" class="vazio">
-      <div class="anel"></div>
+      <div class="anel" aria-hidden="true"></div>
       <p>Seu modelo aparece aqui</p>
     </div>
-    <img id="conceito" class="conceito" alt="imagem conceito" hidden>
-    <canvas id="cena"></canvas>
+    <img id="conceito" class="conceito" alt="Imagem conceito usada para gerar o modelo" hidden>
+    <canvas id="cena" role="img" aria-label="Visualizador 3D. Arraste para girar e use a roda do mouse para aproximar."></canvas>
     <div id="ferramentas" class="ferramentas" hidden>
-      <div class="grupo">
-        <button data-vis="textura" class="vis ativo">Cor</button>
-        <button data-vis="argila" class="vis">Argila</button>
-        <button data-vis="arame" class="vis">Malha</button>
-        <button data-vis="cores" class="vis">Cores AMS</button>
-        <button id="girar" class="vis ativo">Girar</button>
+      <div class="grupo" role="group" aria-label="Visualização">
+        <button type="button" data-vis="textura" class="vis ativo" aria-pressed="true">Cor</button>
+        <button type="button" data-vis="argila" class="vis" aria-pressed="false">Argila</button>
+        <button type="button" data-vis="arame" class="vis" aria-pressed="false">Malha</button>
+        <button type="button" data-vis="cores" class="vis" aria-pressed="false">Cores AMS</button>
+        <button type="button" id="girar" class="vis ativo" aria-pressed="true">Girar</button>
       </div>
       <div class="grupo info" id="info"></div>
-      <div class="grupo">
-        <label class="altura">Altura <input type="number" id="altura" value="50" min="5" max="500"> mm</label>
-        <button id="baixar-zip" class="destaque" title="3MF + STL + OBJ + GLB + guia">Pacote .zip</button>
-        <button id="baixar-3mf" title="Bambu Studio / OrcaSlicer, já pintado por cor">3MF cores</button>
-        <button id="baixar-stl">STL</button>
-        <button id="baixar-obj">OBJ</button>
-        <button id="baixar-glb">GLB</button>
-        <button id="salvar">Salvar na galeria</button>
+      <div class="grupo" role="group" aria-label="Exportar">
+        <label class="altura" for="altura">Altura <input type="number" id="altura" value="50" min="5" max="500"> mm</label>
+        <button type="button" id="baixar-zip" class="destaque" title="3MF + STL + OBJ + GLB + guia">Pacote .zip</button>
+        <button type="button" id="baixar-3mf" title="Bambu Studio / OrcaSlicer, já pintado por cor">3MF cores</button>
+        <button type="button" id="baixar-stl">STL</button>
+        <button type="button" id="baixar-obj">OBJ</button>
+        <button type="button" id="baixar-glb">GLB</button>
+        <button type="button" id="salvar">Salvar na galeria</button>
       </div>
     </div>
     <div id="impressao" class="impressao" hidden>
       <h4>Impressão 3D</h4>
-      <label for="ncores">Cores (filamentos) <output id="ncores-v">4</output></label>
+      <label for="ncores">Cores (filamentos) <output id="ncores-v" for="ncores">4</output></label>
       <input type="range" id="ncores" min="1" max="8" value="4">
       <div id="paleta" class="paleta"></div>
       <label class="check"><input type="checkbox" id="suavizar" checked> Suavizar superfície (tira facetado)</label>
@@ -129,17 +140,18 @@
   </div>
 </section>
 
-<section id="aba-galeria" hidden>
+<section id="aba-galeria" aria-label="Galeria de modelos" hidden>
   <div id="grade" class="grade"></div>
 </section>
 </main>
-<div class="soltar-tudo">Solte aqui: imagem vira 3D, modelo 3D vira pacote de impressão</div>
+<div class="soltar-tudo" aria-hidden="true">Solte aqui: imagem vira 3D, modelo 3D vira pacote de impressão</div>
 
-<dialog id="login">
+<dialog id="login" aria-labelledby="login-titulo">
   <form method="dialog" id="form-login">
-    <h3>Entrar</h3>
+    <h3 id="login-titulo">Entrar</h3>
     <p>Enviamos um link mágico para seu e-mail.</p>
-    <input type="email" id="email" required placeholder="voce@email.com">
+    <label for="email">E-mail</label>
+    <input type="email" id="email" required placeholder="voce@email.com" autocomplete="email">
     <div class="acoes"><button value="cancel" formnovalidate>Cancelar</button><button id="enviar-link" value="ok" class="destaque">Enviar link</button></div>
   </form>
 </dialog>

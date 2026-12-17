@@ -6,7 +6,8 @@
 *{box-sizing:border-box} body{margin:0;min-height:100vh}
 button{font:inherit;color:inherit;background:var(--painel);border:1px solid var(--linha);border-radius:8px;padding:.5em .9em;cursor:pointer;transition:border-color .15s,background .15s}
 button:hover{border-color:var(--brasa)} button:disabled{opacity:.5;cursor:wait}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--brasa2);outline-offset:2px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible,.soltar:focus-visible{outline:2px solid var(--brasa2);outline-offset:2px}
+.pular{position:absolute;left:-9999px;z-index:60} .pular:focus{left:1rem;top:1rem;background:var(--painel);padding:.5em 1em;border-radius:8px}
 .destaque{background:var(--brasa);border-color:var(--brasa);color:#160a02;font-weight:700}
 input,textarea{font:inherit;color:inherit;background:#0f1013;border:1px solid var(--linha);border-radius:8px;padding:.6em;width:100%}
 label{display:flex;justify-content:space-between;font-size:.85rem;color:var(--fraco);margin:1.1em 0 .4em}
@@ -58,8 +59,14 @@ dialog{background:var(--painel);color:var(--texto);border:1px solid var(--linha)
 dialog::backdrop{background:rgba(0,0,0,.6)} .acoes{display:flex;justify-content:flex-end;gap:.5rem;margin-top:1rem}
 
 @media (max-width:800px){
-  .painel-criar{grid-template-columns:1fr;height:auto} .palco{height:70vh}
+  .painel-criar{grid-template-columns:1fr;height:auto}
   .controles{border-right:0;border-bottom:1px solid var(--linha)} .topo{gap:1rem;flex-wrap:wrap}
+  /* no celular, os painéis viram blocos normais abaixo do visualizador (não sobrepõem a malha) */
+  .palco{display:flex;flex-direction:column;gap:.7rem;padding:.7rem}
+  #cena{height:60vh;min-height:300px;border-radius:12px}
+  .ferramentas{position:static;justify-content:flex-start}
+  .impressao{position:static;width:auto;max-height:none}
+  .conceito{width:96px}
 }
 
 [hidden]{display:none!important}
@@ -75,3 +82,14 @@ dialog::backdrop{background:rgba(0,0,0,.6)} .acoes{display:flex;justify-content:
 .soltar-tudo{display:none;position:fixed;inset:0;z-index:50;place-content:center;font-size:1.4rem;color:var(--brasa2);background:rgba(13,14,16,.85);border:3px dashed var(--brasa);pointer-events:none}
 .arrastando .soltar-tudo{display:grid}
 select{font:inherit;color:inherit;background:#0f1013;border:1px solid var(--linha);border-radius:8px;padding:.5em;width:100%}
+.topo a.aba{color:var(--texto);text-decoration:none;padding:.5em .9em;border:1px solid transparent;border-radius:8px}
+.topo a.aba:hover{border-color:var(--brasa)}
+.quads{margin:1.2rem 0 0;border:1px solid var(--linha);border-radius:10px;padding:0 1rem 1rem}
+.quads legend{padding:0 .4rem;font-size:.9rem;color:var(--texto)}
+.quads label{margin-top:.6rem} .quads small{display:block;margin-top:.5rem;line-height:1.4}
+.linkapp-bloco{display:inline-block;margin-top:.8rem;padding:.5em .9em;border:1px solid var(--brasa2);border-radius:8px;color:var(--brasa2);text-decoration:none;font-size:.85rem}
+.linkapp-bloco:hover{background:var(--painel);border-color:var(--brasa)}
+.soltar small{display:block;margin-top:.4rem;line-height:1.4}
+.soltar:hover,.soltar:focus-visible{border-color:var(--brasa2);color:var(--texto)}
+.conta #email-conta{overflow:hidden;text-overflow:ellipsis;max-width:14rem;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.barra i,.gerando .anel{animation:none}}

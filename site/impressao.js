@@ -46,7 +46,7 @@ export function reduzirCores(amostras, n) {
   for (const a of amostras) for (let t = 0; t < a.cores.length / 3; t++, c++) if (c % passo === 0) todas.push([a.cores[t * 3], a.cores[t * 3 + 1], a.cores[t * 3 + 2]]);
   const d2 = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
   // k-means++ determinístico (semente fixa) para o mesmo modelo dar as mesmas cores
-  let s = 12345; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  let s = 12345; const rnd = () => (s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff) / 2147483648; // LCG exato em 32 bits (s*k passa de 2^53 e perde precisão)
   const cent = [todas[Math.floor(rnd() * todas.length)].slice()];
   while (cent.length < n) {
     const dist = todas.map((p) => Math.min(...cent.map((q) => d2(p, q))));
@@ -131,6 +131,7 @@ export function gerar3MF(geoms, rotulos, paleta, nome) {
 <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:slic3rpe="http://schemas.slic3r.org/3mf/2017/06">
 <metadata name="Title">${nome.replace(/[<&"]/g, "")}</metadata>
 <metadata name="Application">Forja3D</metadata>
+<metadata name="slic3rpe:MmPaintingVersion">1</metadata>
 <resources><object id="1" type="model"><mesh><vertices>`);
   const offs = []; let base = 0;
   for (const g of geoms) {
@@ -185,7 +186,7 @@ export function suavizar(geoms, passes = 4, lambda = 0.5, mu = -0.53) {
         x /= l.length; y /= l.length; z /= l.length;
         tmp[i * 3] = p[i * 3] + f * (x - p[i * 3]);
         tmp[i * 3 + 1] = p[i * 3 + 1] + f * (y - p[i * 3 + 1]);
-        tmp[i * 3 + 2] = Math.max(0.001, p[i * 3 + 2] + f * (z - p[i * 3 + 2]));
+        tmp[i * 3 + 2] = Math.max(0, p[i * 3 + 2] + f * (z - p[i * 3 + 2])); // 0 exato: vira vértice de base (preso); 0.001 deixava a base levantada
       }
       p.set(tmp);
     };
@@ -199,7 +200,7 @@ export function analisar(geoms) {
   let vol = 0, bordas = new Map(), aberta = 0;
   const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   for (const g of geoms) {
-    const p = g.pos, ix = g.idx;
+    const p = g.pos, ix = g.idx, nv = p.length / 3;
     for (let t = 0; t < ix.length; t += 3) {
       const i = ix[t] * 3, j = ix[t + 1] * 3, k = ix[t + 2] * 3;
       v.set(p[i], p[i + 1], p[i + 2]); a.set(p[j], p[j + 1], p[j + 2]); b.set(p[k], p[k + 1], p[k + 2]);
@@ -207,7 +208,7 @@ export function analisar(geoms) {
     }
     if (geoms.length === 1 && ix.length < 6e6) {
       for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) {
-        const x = ix[t + e], y = ix[t + (e + 1) % 3], key = x < y ? x * 4294967296 + y : y * 4294967296 + x;
+        const x = ix[t + e], y = ix[t + (e + 1) % 3], key = x < y ? x * nv + y : y * nv + x; // chave exata (x*2^32 passa de 2^53 com mais de 2M vértices)
         bordas.set(key, (bordas.get(key) || 0) + 1);
       }
       for (const n of bordas.values()) if (n !== 2) aberta++;

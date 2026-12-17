@@ -16,15 +16,15 @@ const $ = (s) => document.querySelector(s);
 const st = { modo: "texto", arquivo: null, glbBlob: null, imgBlob: null, prompt: "", objeto: null, girar: true, user: null };
 
 /* ---------- interface ---------- */
-document.querySelectorAll(".aba").forEach((b) => b.onclick = () => {
-  document.querySelectorAll(".aba").forEach((x) => x.classList.toggle("ativa", x === b));
+document.querySelectorAll("[data-aba]").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("[data-aba]").forEach((x) => { x.classList.toggle("ativa", x === b); x.setAttribute("aria-pressed", x === b); });
   $("#aba-criar").hidden = b.dataset.aba !== "criar";
   $("#aba-galeria").hidden = b.dataset.aba !== "galeria";
   if (b.dataset.aba === "galeria") carregarGaleria(); else redimensionar();
 });
 document.querySelectorAll(".modo-btn").forEach((b) => b.onclick = () => {
   st.modo = b.dataset.modo;
-  document.querySelectorAll(".modo-btn").forEach((x) => x.classList.toggle("ativo", x === b));
+  document.querySelectorAll(".modo-btn").forEach((x) => { x.classList.toggle("ativo", x === b); x.setAttribute("aria-pressed", x === b); });
   $("#campo-texto").hidden = st.modo !== "texto";
   $("#campo-imagem").hidden = st.modo !== "imagem";
 });
@@ -52,6 +52,10 @@ function usarArquivo(f) {
 }
 $("#arquivo").onchange = (e) => usarArquivo(e.target.files[0]);
 $("#arquivo3d").onchange = (e) => usarArquivo(e.target.files[0]);
+$("#abrir3d").onclick = () => $("#arquivo3d").click();
+// área de soltar também abre o seletor com Enter ou Espaço (teclado)
+$("#soltar").onclick = () => $("#arquivo").click();
+$("#soltar").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#arquivo").click(); } };
 // soltar arquivo em qualquer lugar da página
 addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("arrastando"); });
 addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("arrastando"); });
@@ -87,8 +91,12 @@ async function importar3D(f, ext) {
   } catch (e) { status(`Não consegui abrir ${f.name}: ${e.message}`, "erro"); }
 }
 
+// textContent: mensagens vêm de erros de rede e de serviços remotos, nunca viram HTML
 function status(txt, classe = "", carregando = false) {
-  $("#status").innerHTML = `<span class="${classe}">${txt}</span>` + (carregando ? '<div class="barra"><i></i></div>' : "");
+  const el = $("#status"), s = Object.assign(document.createElement("span"), { className: classe, textContent: txt });
+  if (classe === "erro") s.setAttribute("role", "alert");
+  el.replaceChildren(s);
+  if (carregando) el.insertAdjacentHTML("beforeend", '<div class="barra"><i></i></div>');
 }
 
 /* ---------- geração: cadeia de motores gratuitos (motores.js) ---------- */
@@ -150,7 +158,7 @@ const arame = new THREE.MeshBasicMaterial({ color: 0xff9a52, wireframe: true });
 const coresMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 
 function redimensionar() {
-  const { clientWidth: w, clientHeight: h } = canvas.parentElement;
+  const { clientWidth: w, clientHeight: h } = canvas; // tamanho da própria tela (no celular o palco tem outros blocos)
   if (!w || !h) return;
   render.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
 }
@@ -183,7 +191,7 @@ async function mostrarObjeto(obj) {
 }
 
 function aplicarVisual(modo) {
-  document.querySelectorAll("[data-vis]").forEach((b) => b.classList.toggle("ativo", b.dataset.vis === modo));
+  document.querySelectorAll("[data-vis]").forEach((b) => { b.classList.toggle("ativo", b.dataset.vis === modo); b.setAttribute("aria-pressed", b.dataset.vis === modo); });
   if (modo === "cores" && !st.cores) calcularCores();
   st.objeto?.traverse((m) => {
     if (!m.isMesh) return;
@@ -193,7 +201,7 @@ function aplicarVisual(modo) {
   });
 }
 document.querySelectorAll("[data-vis]").forEach((b) => b.onclick = () => aplicarVisual(b.dataset.vis));
-$("#girar").onclick = (e) => { st.girar = !st.girar; e.target.classList.toggle("ativo", st.girar); };
+$("#girar").onclick = (e) => { st.girar = !st.girar; e.currentTarget.classList.toggle("ativo", st.girar); e.currentTarget.setAttribute("aria-pressed", st.girar); };
 
 /* ---------- exportação ---------- */
 function baixar(blob, nome) {
@@ -227,7 +235,7 @@ $("#baixar-stl").onclick = (e) => exportar(e.target, () => {
   baixar(new Blob([new STLExporter().parse(grupoThree(g), { binary: true })]), `${nomeBase()}.stl`);
 });
 $("#baixar-obj").onclick = (e) => exportar(e.target, () => baixar(new Blob([new OBJExporter().parse(grupoThree(geomsImpressao()))]), `${nomeBase()}.obj`));
-$("#baixar-glb").onclick = () => st.glbBlob && baixar(st.glbBlob, `${nomeBase()}.glb`);
+$("#baixar-glb").onclick = () => st.glbBlob ? baixar(st.glbBlob, `${nomeBase()}.glb`) : status("Gere ou abra um modelo antes de baixar.", "erro");
 $("#baixar-3mf").onclick = (e) => exportar(e.target, () => {
   if (!st.cores) calcularCores();
   const g = geomsImpressao(); fichaImpressao(g);
@@ -235,10 +243,18 @@ $("#baixar-3mf").onclick = (e) => exportar(e.target, () => {
 });
 
 // Pacote completo: tudo que precisa para jogo e impressão num ZIP só.
+// faces para quads: limitado a 50 mil–200 mil (o Blender não aguenta mais no PC de 8 GB)
+function facesQuads() {
+  const f = Math.min(200000, Math.max(50000, Math.round(+$("#faces").value) || 60000));
+  $("#faces").value = f;
+  return f;
+}
+
 $("#baixar-zip").onclick = (e) => exportar(e.target, async () => {
+  if (!st.glbBlob) throw new Error("gere ou abra um modelo antes");
   const { zipSync, strToU8 } = await import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js");
   if (!st.cores) calcularCores();
-  const g = geomsImpressao(), nome = nomeBase(), alt = +$("#altura").value || 50;
+  const g = geomsImpressao(), nome = nomeBase(), alt = +$("#altura").value || 50, faces = facesQuads();
   fichaImpressao(g);
   const grupo = grupoThree(g);
   const hex = (p) => "#" + p.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
@@ -270,6 +286,12 @@ CONFIGURAÇÃO SEM MARCAS DE CAMADA (Bambu/Orca)
 - Suporte: Árvore (auto), ângulo 40°, só na placa se possível
 - Economia: preenchimento 10-15% giroide, 2-3 paredes
 - Multicor: "Limpar no preenchimento" e torre de limpeza menor
+
+QUADS (retopologia limpa, ~${faces} faces)
+- Não roda no navegador: use o app desktop Forja3D (usa o Blender por dentro)
+  https://github.com/LeonardoGuimaraesMayer/forja3d/releases/latest
+- Linha de comando, na pasta blender/ do app:
+  blender -b -P quads.py -- "${nome}_jogo.glb" saida ${faces}
 `),
   };
   if (st.imgBlob) arquivos[`${nome}_conceito.${(st.imgBlob.type.split("/")[1] || "png")}`] = new Uint8Array(await st.imgBlob.arrayBuffer());
@@ -305,7 +327,8 @@ function fichaImpressao(geoms) {
 /* ---------- conta e galeria (Supabase) ---------- */
 async function atualizarConta() {
   const { data } = await sb.auth.getUser(); st.user = data.user;
-  $("#conta").innerHTML = st.user ? `${st.user.email} <button id="sair">Sair</button>` : `<button id="entrar">Entrar</button>`;
+  $("#conta").innerHTML = st.user ? `<span id="email-conta"></span> <button id="sair">Sair</button>` : `<button id="entrar">Entrar</button>`;
+  if (st.user) $("#email-conta").textContent = st.user.email;
   $("#sair")?.addEventListener("click", async () => { await sb.auth.signOut(); atualizarConta(); });
   $("#entrar")?.addEventListener("click", () => $("#login").showModal());
 }
@@ -320,32 +343,40 @@ $("#form-login").onsubmit = async (e) => {
 
 $("#salvar").onclick = async () => {
   if (!st.user) return $("#login").showModal();
-  if (!st.glbBlob) return;
+  if (!st.glbBlob) return status("Gere ou abra um modelo antes de salvar.", "erro");
+  if (!st.imgBlob) return status("Só salvamos modelos feitos por texto ou imagem.", "erro");
   const b = $("#salvar"); b.disabled = true; status("Salvando na galeria…", "", true);
   try {
     const id = crypto.randomUUID(), pasta = `${st.user.id}/${id}`;
+    if (st.glbBlob.size > 50 * 1024 * 1024) throw new Error("modelo maior que 50 MB (limite da galeria)");
     const glb = await sb.storage.from("modelos").upload(`${pasta}.glb`, st.glbBlob, { contentType: "model/gltf-binary" });
     if (glb.error) throw glb.error;
     const img = await sb.storage.from("modelos").upload(`${pasta}.webp`, st.imgBlob, { contentType: st.imgBlob.type || "image/webp" });
-    if (img.error) throw img.error;
+    if (img.error) { await sb.storage.from("modelos").remove([`${pasta}.glb`]); throw img.error; }
     const { error } = await sb.from("modelos").insert({
       id, titulo: st.prompt.slice(0, 200) || "modelo", prompt: st.prompt.slice(0, 2000),
       glb_path: `${pasta}.glb`, imagem_path: `${pasta}.webp`, detalhe: DETALHES[$("#detalhe").value][0],
     });
-    if (error) throw error;
+    // sem isto, um insert recusado deixaria arquivos órfãos no bucket
+    if (error) { await sb.storage.from("modelos").remove([`${pasta}.glb`, `${pasta}.webp`]); throw error; }
     status("Salvo na galeria!", "ok");
   } catch (e) { status(`Erro ao salvar: ${e.message}`, "erro"); }
   b.disabled = false;
 };
 
 const urlPublica = (p) => sb.storage.from("modelos").getPublicUrl(p).data.publicUrl;
+async function pegarBlob(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status} ao baixar o arquivo`);
+  return r.blob();
+}
 async function carregarGaleria() {
-  const grade = $("#grade");
-  grade.innerHTML = "<p>Carregando…</p>";
+  const grade = $("#grade"), aviso = (t) => grade.replaceChildren(Object.assign(document.createElement("p"), { textContent: t }));
+  aviso("Carregando…");
   const { data, error } = await sb.from("modelos").select("*").order("criado_em", { ascending: false }).limit(60);
-  if (error) return grade.innerHTML = `<p>Erro: ${error.message}</p>`;
-  if (!data.length) return grade.innerHTML = "<p>Nenhum modelo ainda. Crie o primeiro!</p>";
-  grade.innerHTML = "";
+  if (error) return aviso(`Erro ao carregar a galeria: ${error.message}`);
+  if (!data.length) return aviso("Nenhum modelo ainda. Crie o primeiro!");
+  grade.replaceChildren();
   for (const m of data) {
     const c = document.createElement("button"); c.className = "cartao";
     c.innerHTML = `<img loading="lazy" alt=""><p></p>`;
@@ -354,10 +385,12 @@ async function carregarGaleria() {
     c.onclick = async () => {
       document.querySelector('[data-aba="criar"]').click();
       status("Abrindo modelo…", "", true);
-      st.glbBlob = await (await fetch(urlPublica(m.glb_path))).blob();
-      st.imgBlob = await (await fetch(urlPublica(m.imagem_path))).blob();
-      st.prompt = m.titulo; $("#conceito").src = urlPublica(m.imagem_path); $("#conceito").hidden = false;
-      await mostrarModelo(st.glbBlob); status(m.titulo, "ok");
+      try {
+        st.glbBlob = await pegarBlob(urlPublica(m.glb_path));
+        st.imgBlob = await pegarBlob(urlPublica(m.imagem_path));
+        st.prompt = m.titulo; $("#conceito").src = urlPublica(m.imagem_path); $("#conceito").hidden = false;
+        await mostrarModelo(st.glbBlob); status(m.titulo, "ok");
+      } catch (e) { status(`Não consegui abrir este modelo: ${e.message}`, "erro"); }
     };
     grade.append(c);
   }
@@ -365,4 +398,11 @@ async function carregarGaleria() {
 
 // ?glb=URL abre um modelo direto (teste e links de compartilhamento)
 const glbParam = new URLSearchParams(location.search).get("glb");
-if (glbParam) fetch(glbParam).then((r) => r.blob()).then(async (b) => { st.glbBlob = b; st.imgBlob = null; st.prompt = "modelo"; await mostrarModelo(b); });
+if (glbParam) (async () => {
+  try {
+    if (!/^https:\/\//.test(glbParam)) throw new Error("use um link https://");
+    status("Abrindo modelo do link…", "", true);
+    st.glbBlob = await pegarBlob(glbParam); st.imgBlob = null; st.prompt = "modelo";
+    await mostrarModelo(st.glbBlob); status("Modelo aberto. Gire com o mouse e baixe o pacote.", "ok");
+  } catch (e) { status(`Não consegui abrir o link: ${e.message}`, "erro"); }
+})();
